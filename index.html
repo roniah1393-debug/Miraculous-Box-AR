@@ -35,6 +35,9 @@
     #permissionCard h1, #permissionCard p { display: none; }
     #permissionCard button { padding: 11px 15px; pointer-events: auto; box-shadow: 0 8px 26px rgba(0,0,0,.28); }
     #startButton { display: none; }
+    .model-credit { position: fixed; top: 84px; left: 18px; z-index: 5; font-size: 10px; color: rgba(255,255,255,.72); }
+    .model-credit a { color: inherit; text-decoration: none; }
+    .model-credit a:hover { text-decoration: underline; }
     .hidden { display: none !important; }
     @media (max-width: 560px) {
       header { top: 10px; left: 10px; right: 10px; }
@@ -49,6 +52,7 @@
   <video id="camera" autoplay playsinline muted></video>
   <canvas id="scene"></canvas>
   <div class="shade"></div>
+    <div class="model-credit"><a href="https://sketchfab.com/3d-models/miraculous-ladybug-cat-noir-miracle-box-b6a8965c37c543c8a70281100895f4bc" target="_blank" rel="noopener noreferrer">3D model by RitiWox · CC BY 4.0</a></div>
 
   <header>
     <div class="brand">
@@ -111,7 +115,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.js"
+        "three": "/vendor/three.module.js",
+        "three/addons/": "/vendor/addons/"
       }
     }
   </script>
