@@ -69,25 +69,140 @@ import * as THREE from "three";
       boxRoot.add(post);
     }
 
-    const names = ["Ladybug", "Black Cat", "Fox", "Turtle", "Bee", "Peacock", "Mouse"];
-    const colors = [0xff3d55, 0x272735, 0xff8b32, 0x36c98b, 0xffd83d, 0x398be8, 0xb98be8];
+    // Classic Chinese Miracle Box collection (seasons 1–5).
+    // Each Miraculous is built as its own small jewelry model with a distinct silhouette.
+    const miraculous = [
+      { name:"Ladybug", color:0xe51e36, kind:"earrings", shape:"spots" },
+      { name:"Black Cat", color:0x24232d, kind:"ring", shape:"paws" },
+      { name:"Butterfly", color:0x8e55d8, kind:"brooch", shape:"wings" },
+      { name:"Peacock", color:0x168ac0, kind:"hairclip", shape:"feathers" },
+      { name:"Fox", color:0xf07825, kind:"necklace", shape:"tail" },
+      { name:"Turtle", color:0x27a66a, kind:"bracelet", shape:"shell" },
+      { name:"Bee", color:0xf2c51c, kind:"hairpin", shape:"stripes" },
+      { name:"Mouse", color:0x9b75bf, kind:"pendant", shape:"ears" },
+      { name:"Ox", color:0x9b2530, kind:"nose-ring", shape:"horns" },
+      { name:"Tiger", color:0xe87824, kind:"bracelet", shape:"stripes" },
+      { name:"Rabbit", color:0x62a9db, kind:"hairband", shape:"ears" },
+      { name:"Dragon", color:0x35a6a0, kind:"pendant", shape:"scales" },
+      { name:"Snake", color:0x54a84a, kind:"ring", shape:"coil" },
+      { name:"Horse", color:0x8a624c, kind:"horseshoe", shape:"shoe" },
+      { name:"Goat", color:0xd8d1c5, kind:"hairclip", shape:"horns" },
+      { name:"Monkey", color:0xb97838, kind:"circlet", shape:"cloud" },
+      { name:"Rooster", color:0xd94b4b, kind:"comb", shape:"crest" },
+      { name:"Dog", color:0x8a5a35, kind:"collar", shape:"bone" },
+      { name:"Pig", color:0xf19bb8, kind:"anklet", shape:"snout" }
+    ];
     const gems = [];
-    const gemGeometry = new THREE.IcosahedronGeometry(.31, 1);
+    const metalGold = new THREE.MeshStandardMaterial({ color:0xe8c36c, metalness:.86, roughness:.2 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color:0x28243a, metalness:.72, roughness:.24 });
+    const accentWhite = new THREE.MeshPhysicalMaterial({ color:0xfff4e4, metalness:.25, roughness:.16, clearcoat:1 });
+    const gemMaterials = miraculous.map(item => new THREE.MeshPhysicalMaterial({
+      color:item.color, metalness:.3, roughness:.13, clearcoat:1, clearcoatRoughness:.06,
+      emissive:item.color, emissiveIntensity:.055
+    }));
 
-    names.forEach((name, index) => {
-      const material = new THREE.MeshPhysicalMaterial({
-        color: colors[index], metalness: .28, roughness: .16, clearcoat: 1, clearcoatRoughness: .08,
-        emissive: colors[index], emissiveIntensity: .08
-      });
-      const mesh = new THREE.Mesh(gemGeometry, material);
-      const home = new THREE.Vector3((index - 3) * .78, -2.35, .65);
-      mesh.position.copy(home);
-      mesh.userData = { name, home: home.clone(), stored: false, index };
-      mesh.castShadow = true;
-      scene.add(mesh);
-      gems.push(mesh);
-    });
-
+    function addOrnament(parent, geometry, material, x=0, y=0, z=0, sx=1, sy=1, sz=1) {
+      const part = new THREE.Mesh(geometry, material);
+      part.position.set(x,y,z);
+      part.scale.set(sx,sy,sz);
+      part.castShadow = true;
+      parent.add(part);
+      return part;
+    }
+    function makeMiraculous(item, index) {
+      const root = new THREE.Group();
+      root.userData = { name:item.name, stored:false, index };
+      const jewel = gemMaterials[index];
+      const goldRing = () => addOrnament(root,new THREE.TorusGeometry(.205,.035,10,48),metalGold,0,0,0);
+      const tiny = (x,y,s=.055) => addOrnament(root,new THREE.SphereGeometry(s,14,10),accentWhite,x,y,.13);
+      // Different silhouettes echo the jewelry forms shown in the classic series.
+      if (["ring","coil","nose-ring"].includes(item.kind)) {
+        addOrnament(root,new THREE.TorusGeometry(.19,.045,12,48),metalGold,0,-.04,0,1,1,.72);
+      } else if (["bracelet","anklet","collar"].includes(item.kind)) {
+        addOrnament(root,new THREE.TorusGeometry(.23,.045,12,48),metalGold,0,0,0,1.12,.78,.7);
+      } else if (item.kind==="horseshoe") {
+        const shoe = new THREE.TorusGeometry(.22,.055,12,48,Math.PI*1.55);
+        addOrnament(root,shoe,metalGold,0,0,0);
+        tiny(-.2,.19,.035); tiny(.2,.19,.035);
+      } else if (item.kind==="earrings") {
+        addOrnament(root,new THREE.TorusGeometry(.13,.027,10,32),metalGold,-.12,.02,0);
+        addOrnament(root,new THREE.TorusGeometry(.13,.027,10,32),metalGold,.12,.02,0);
+        addOrnament(root,new THREE.SphereGeometry(.09,18,14),jewel,-.12,-.16,.03);
+        addOrnament(root,new THREE.SphereGeometry(.09,18,14),jewel,.12,-.16,.03);
+      } else if (item.kind==="brooch") {
+        goldRing();
+        addOrnament(root,new THREE.SphereGeometry(.13,20,16),jewel,0,0,.06,1,1,.5);
+        for(let side of [-1,1]) {
+          addOrnament(root,new THREE.SphereGeometry(.13,16,12),jewel,side*.19,.12,0,1.25,.7,.35);
+          addOrnament(root,new THREE.SphereGeometry(.12,16,12),jewel,side*.19,-.12,0,1.15,.7,.35);
+        }
+      } else if (item.kind==="hairclip" || item.kind==="hairpin" || item.kind==="comb" || item.kind==="hairband") {
+        addOrnament(root,new THREE.BoxGeometry(.46,.065,.09),metalGold,0,-.13,0);
+        if(item.shape==="ears") {
+          addOrnament(root,new THREE.ConeGeometry(.095,.36,20),jewel,-.13,.13,0,1,1.25,1);
+          addOrnament(root,new THREE.ConeGeometry(.095,.36,20),jewel,.13,.13,0,1,1.25,1);
+        } else if(item.shape==="feathers" || item.shape==="crest") {
+          for(let k=0;k<5;k++) addOrnament(root,new THREE.SphereGeometry(.075,16,12),jewel,(k-2)*.105,.12+Math.sin(k/4*Math.PI)*.11,.02,.65,1.8,.5);
+        } else {
+          for(let k=0;k<3;k++) addOrnament(root,new THREE.BoxGeometry(.07,.24,.06),jewel,(k-1)*.14,.06,0,1,1,1);
+        }
+      } else if (item.kind==="necklace" || item.kind==="pendant") {
+        addOrnament(root,new THREE.TorusGeometry(.24,.025,8,48,Math.PI),metalGold,0,.1,0,1,1,.75);
+        addOrnament(root,new THREE.OctahedronGeometry(.17,1),jewel,0,-.13,.08);
+      } else if (item.kind==="circlet") {
+        addOrnament(root,new THREE.TorusGeometry(.22,.04,10,40,Math.PI*1.35),metalGold,0,0,0);
+        addOrnament(root,new THREE.SphereGeometry(.13,18,14),jewel,0,.18,.04);
+      } else {
+        goldRing();
+      }
+      // Signature motif at the center, with tiny raised details.
+      if(item.shape==="spots") {
+        addOrnament(root,new THREE.SphereGeometry(.19,24,18),jewel,0,0,.1,1,1,.42);
+        for(const [x,y] of [[-.09,.07],[.09,.07],[-.09,-.07],[.09,-.07],[0,0]]) tiny(x,y,.035);
+      } else if(item.shape==="paws") {
+        addOrnament(root,new THREE.SphereGeometry(.1,16,12),jewel,0,-.04,.15,1.15,.8,.55);
+        for(let x of [-.12,-.04,.04,.12]) addOrnament(root,new THREE.SphereGeometry(.045,12,10),jewel,x,.09,.13);
+      } else if(item.shape==="shell") {
+        addOrnament(root,new THREE.SphereGeometry(.19,20,16),jewel,0,0,.08,1,1,.45);
+        for(let a=0;a<6;a++) { const t=a*Math.PI/3; addOrnament(root,new THREE.BoxGeometry(.025,.25,.025),metalGold,Math.cos(t)*.08,Math.sin(t)*.08,.18,1,1,1); }
+      } else if(item.shape==="tail" || item.shape==="coil") {
+        for(let k=0;k<4;k++) addOrnament(root,new THREE.SphereGeometry(.065,14,10),jewel,(k-1.5)*.09,Math.sin(k*.8)*.1,.13,1.2,.8,.55);
+      } else if(item.shape==="horns") {
+        addOrnament(root,new THREE.ConeGeometry(.09,.27,18),jewel,-.14,.12,.05);
+        addOrnament(root,new THREE.ConeGeometry(.09,.27,18),jewel,.14,.12,.05);
+      } else if(item.shape==="wings") {
+        addOrnament(root,new THREE.SphereGeometry(.11,16,12),jewel,0,0,.16,.7,1.2,.5);
+      } else if(item.shape==="stripes") {
+        for(let k=-1;k<=1;k++) addOrnament(root,new THREE.BoxGeometry(.055,.28,.05),metalGold,k*.11,0,.16,1,1,1);
+      } else if(item.shape==="scales") {
+        for(let k=0;k<3;k++) addOrnament(root,new THREE.SphereGeometry(.055,12,10),accentWhite,(k-1)*.1,.02,.16);
+      } else if(item.shape==="shoe") {
+        addOrnament(root,new THREE.SphereGeometry(.13,16,12),jewel,0,-.02,.08,1.3,.55,.5);
+      } else if(item.shape==="cloud") {
+        for(let k=0;k<3;k++) addOrnament(root,new THREE.SphereGeometry(.09,14,12),jewel,(k-1)*.11,0,.15);
+      } else if(item.shape==="crest") {
+        for(let k=0;k<3;k++) addOrnament(root,new THREE.ConeGeometry(.065,.19,16),jewel,(k-1)*.12,.13,.1);
+      } else if(item.shape==="bone") {
+        addOrnament(root,new THREE.CylinderGeometry(.055,.055,.23,14),jewel,0,0,.13,1,1,1);
+        for(let x of [-.12,.12]) for(let y of [-.06,.06]) addOrnament(root,new THREE.SphereGeometry(.07,12,10),jewel,x,y,.13);
+      } else if(item.shape==="snout") {
+        addOrnament(root,new THREE.SphereGeometry(.15,18,14),jewel,0,0,.12,1.1,.75,.5);
+        tiny(-.055,.02,.025); tiny(.055,.02,.025);
+      } else if(item.shape==="feathers") {
+        for(let k=0;k<3;k++) tiny((k-1)*.1,-.03,.025);
+      } else if(item.shape==="ears") {
+        tiny(-.12,-.12,.035); tiny(.12,-.12,.035);
+      }
+      root.traverse(part => { if(part.isMesh) part.userData.rootGroup=root; });
+      const col=index%7, row=Math.floor(index/7);
+      const home=new THREE.Vector3((col-3)*.68,-2.15-row*.72,.68);
+      root.position.copy(home);
+      root.scale.setScalar(.78);
+      root.userData.home=home.clone();
+      scene.add(root);
+      gems.push(root);
+    }
+    miraculous.forEach(makeMiraculous);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.12, .025, 8, 80), new THREE.MeshBasicMaterial({ color: 0xffd6f1, transparent: true, opacity: .55 }));
     ring.position.set(0, .08, .88);
     boxRoot.add(ring);
@@ -169,9 +284,9 @@ import * as THREE from "three";
 
       if (isPinching && !pinching && worldPoint) {
         raycaster.setFromCamera(pointer.set(1 - (thumb.x + index.x), 1 - (thumb.y + index.y)), camera3D);
-        const hits = raycaster.intersectObjects(gems, false);
+        const hits = raycaster.intersectObjects(gems, true);
         if (hits.length) {
-          selectedGem = hits[0].object;
+          selectedGem = hits[0].object.userData.rootGroup || hits[0].object;
           selectedGem.scale.setScalar(1.2);
           setStatus("Moving: " + selectedGem.userData.name);
         }
