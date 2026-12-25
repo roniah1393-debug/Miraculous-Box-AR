@@ -195,7 +195,7 @@ import * as THREE from "three";
       }
       root.traverse(part => { if(part.isMesh) part.userData.rootGroup=root; });
       const col=index%7, row=Math.floor(index/7);
-      const home=new THREE.Vector3((col-3)*.68,-2.15-row*.72,.68);
+      const home=new THREE.Vector3((col-3)*.68,-1.92-row*.62,.68);
       root.position.copy(home);
       root.scale.setScalar(.78);
       root.userData.home=home.clone();
@@ -287,7 +287,7 @@ import * as THREE from "three";
         const hits = raycaster.intersectObjects(gems, true);
         if (hits.length) {
           selectedGem = hits[0].object.userData.rootGroup || hits[0].object;
-          selectedGem.scale.setScalar(1.2);
+          selectedGem.scale.setScalar(.94);
           setStatus("Moving: " + selectedGem.userData.name);
         }
       }
@@ -297,7 +297,7 @@ import * as THREE from "three";
       }
 
       if (!isPinching && pinching && selectedGem) {
-        selectedGem.scale.setScalar(1);
+        selectedGem.scale.setScalar(.78);
         const insideBox = boxOpen && Math.abs(selectedGem.position.x) < 1.95 && selectedGem.position.y > -1.0 && selectedGem.position.y < 1.0;
         if (insideBox) {
           const slot = gems.filter(g => g !== selectedGem && g.userData.stored).length;
