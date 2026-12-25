@@ -246,6 +246,17 @@ import * as THREE from "three";
       }
       arButton.disabled = true;
       setStatus("Starting AR session...");
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      if (handLandmarker) {
+        handLandmarker.close();
+        handLandmarker = null;
+      }
+      tracking = false;
+      video.pause();
+      video.srcObject = null;
       try {
         const supported = await navigator.xr.isSessionSupported("immersive-ar");
         if (!supported) throw new Error("This device or browser does not support immersive AR.");
@@ -305,7 +316,11 @@ import * as THREE from "three";
           camera3D.position.set(0, .15, 10.5);
           camera3D.lookAt(0, 0, 0);
           arButton.disabled = false;
-          setStatus("AR session ended. You can enter AR again.");
+          enterButton.disabled = false;
+          startButton.disabled = false;
+          startButton.textContent = "Start Camera";
+          permission.classList.remove("hidden");
+          setStatus("AR session ended. You can enter AR again or enable hand tracking.");
         });
         arButton.textContent = "AR Active";
         setStatus("Point your camera at a table or floor and move slowly until the pink marker appears.");
