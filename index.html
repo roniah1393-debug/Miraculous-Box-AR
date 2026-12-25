@@ -30,16 +30,17 @@
     button { border: 0; border-radius: 12px; padding: 11px 14px; color: #21172d; background: linear-gradient(135deg,#ffb4d9,#d4c5ff); font-weight: 750; font-size: 12px; cursor: pointer; }
     button.secondary { color: white; background: rgba(255,255,255,.12); border: 1px solid var(--line); }
     button:disabled { opacity: .55; cursor: wait; }
-    #permission { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(10,8,24,.5); }
-    #permissionCard { width: min(420px,100%); padding: 26px; border: 1px solid var(--line); border-radius: 24px; background: rgba(23,19,45,.92); text-align: center; box-shadow: 0 20px 70px rgba(0,0,0,.4); }
-    #permissionCard h1 { margin: 0 0 10px; font-size: 24px; }
-    #permissionCard p { color: #d9d2ec; font-size: 13px; line-height: 1.6; margin: 0 0 20px; }
-    #permissionCard button { padding: 13px 22px; }
+    #permission { position: fixed; top: 14px; right: 14px; z-index: 30; display: block; padding: 0; background: transparent; pointer-events: none; }
+    #permissionCard { width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; text-align: right; box-shadow: none; }
+    #permissionCard h1, #permissionCard p { display: none; }
+    #permissionCard button { padding: 11px 15px; pointer-events: auto; box-shadow: 0 8px 26px rgba(0,0,0,.28); }
+    #startButton { display: none; }
     .hidden { display: none !important; }
     @media (max-width: 560px) {
       header { top: 10px; left: 10px; right: 10px; }
       .panel { left: 10px; bottom: 78px; width: calc(100vw - 20px); }
-      .controls { right: 10px; bottom: 10px; left: 10px; justify-content: center; }
+      .controls { right: 10px; bottom: 10px; left: auto; justify-content: flex-end; }
+      #permission { top: 10px; right: 10px; }
       .brand { padding: 10px 12px; }
     }
   </style>
