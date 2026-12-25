@@ -46,6 +46,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     reticle.visible = false;
     scene.add(reticle);
     let xrSession = null;
+    let arStarting = false;
     let hitTestSource = null;
     let arPlaced = false;
 
@@ -270,10 +271,12 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     }
 
     async function enterAR() {
+      if (arStarting || xrSession || renderer.xr.isPresenting) return;
       if (!navigator.xr) {
         setStatus("Immersive AR is not available in this browser. Try a supported AR browser on an ARCore-compatible Android device.");
         return;
       }
+      arStarting = true;
       arButton.disabled = true;
       setStatus("Starting AR session...");
       if (stream) {
@@ -325,6 +328,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
         });
         xrSession.addEventListener("end", () => {
           xrSession = null;
+          arStarting = false;
           hitTestSource = null;
           reticle.visible = false;
           video.style.display = "";
@@ -352,10 +356,17 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
           permission.classList.remove("hidden");
           setStatus("AR session ended. You can enter AR again or enable hand tracking.");
         });
+        arStarting = false;
         arButton.textContent = "AR Active";
         setStatus("Point your camera at a table or floor and move slowly until the pink marker appears.");
       } catch (error) {
         console.error("AR startup failed:", error);
+        arStarting = false;
+        if (xrSession) {
+          const failedSession = xrSession;
+          xrSession = null;
+          try { await failedSession.end(); } catch (endError) { console.warn("Could not close failed AR session:", endError); }
+        }
         setStatus("AR unavailable: " + (error?.message || String(error)));
         arButton.disabled = false;
         enterButton.disabled = false;
