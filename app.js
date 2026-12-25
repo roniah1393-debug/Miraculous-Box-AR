@@ -8,6 +8,7 @@ import * as THREE from "three";
     const enterButton = document.getElementById("enterButton");
     const startButton = document.getElementById("startButton");
     const resetButton = document.getElementById("resetButton");
+    const arButton = document.getElementById("arButton");
 
     const scene = new THREE.Scene();
     const camera3D = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -15,6 +16,8 @@ import * as THREE from "three";
     camera3D.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType("local-floor");
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -31,6 +34,18 @@ import * as THREE from "three";
 
     const boxRoot = new THREE.Group();
     scene.add(boxRoot);
+
+    const reticle = new THREE.Mesh(
+      new THREE.RingGeometry(.09, .12, 40),
+      new THREE.MeshBasicMaterial({ color: 0xff9bd0, side: THREE.DoubleSide })
+    );
+    reticle.rotation.x = -Math.PI / 2;
+    reticle.matrixAutoUpdate = false;
+    reticle.visible = false;
+    scene.add(reticle);
+    let xrSession = null;
+    let hitTestSource = null;
+    let arPlaced = false;
 
     const gold = new THREE.MeshStandardMaterial({ color: 0xe9b95c, metalness: .72, roughness: .25 });
     const darkPurple = new THREE.MeshStandardMaterial({ color: 0x39245f, metalness: .35, roughness: .32 });
@@ -199,7 +214,7 @@ import * as THREE from "three";
       root.position.copy(home);
       root.scale.setScalar(.78);
       root.userData.home=home.clone();
-      scene.add(root);
+      boxRoot.add(root);
       gems.push(root);
     }
     miraculous.forEach(makeMiraculous);
@@ -223,6 +238,72 @@ import * as THREE from "three";
 
     function setStatus(message) {
       statusEl.textContent = message;
+    }
+
+    async function enterAR() {
+      if (!navigator.xr) {
+        setStatus("Immersive AR is not available in this browser. Try a supported AR browser on an ARCore-compatible Android device.");
+        return;
+      }
+      arButton.disabled = true;
+      setStatus("Starting AR session...");
+      try {
+        const supported = await navigator.xr.isSessionSupported("immersive-ar");
+        if (!supported) throw new Error("This device or browser does not support immersive AR.");
+        xrSession = await navigator.xr.requestSession("immersive-ar", {
+          requiredFeatures: ["hit-test"],
+          optionalFeatures: ["dom-overlay"],
+          domOverlay: { root: document.body }
+        });
+        await renderer.xr.setSession(xrSession);
+        const viewerSpace = await xrSession.requestReferenceSpace("viewer");
+        hitTestSource = await xrSession.requestHitTestSource({ space: viewerSpace });
+        boxRoot.visible = false;
+        reticle.visible = false;
+        arPlaced = false;
+        video.style.display = "none";
+        permission.classList.add("hidden");
+        setStatus("Move your phone slowly to find a flat surface. Tap the surface marker to place the box.");
+        xrSession.addEventListener("select", () => {
+          if (!reticle.visible || arPlaced) return;
+          reticle.matrix.decompose(boxRoot.position, boxRoot.quaternion, boxRoot.scale);
+          boxRoot.position.y += .14;
+          boxRoot.scale.setScalar(.13);
+          boxRoot.visible = true;
+          arPlaced = true;
+          reticle.visible = false;
+          gems.forEach((gem, index) => {
+            const col = index % 5;
+            const row = Math.floor(index / 5);
+            const home = new THREE.Vector3((col - 2) * .68, -.66, (row - 1.5) * .30);
+            gem.userData.home.copy(home);
+            gem.position.copy(home);
+            gem.userData.stored = false;
+          });
+          setStatus("The Miraculous Box is anchored in your room. Walk around it to see every side.");
+          hintEl.textContent = "Walk around the box. Tap Reset Box to place it again.";
+        });
+        xrSession.addEventListener("end", () => {
+          xrSession = null;
+          hitTestSource = null;
+          reticle.visible = false;
+          video.style.display = "";
+          boxRoot.visible = true;
+          boxRoot.scale.setScalar(1);
+          boxRoot.position.set(0, 0, 0);
+          boxRoot.rotation.set(0, 0, 0);
+          camera3D.position.set(0, .15, 10.5);
+          camera3D.lookAt(0, 0, 0);
+          arButton.disabled = false;
+          setStatus("AR session ended. You can enter AR again.");
+        });
+        arButton.textContent = "AR Active";
+        setStatus("Point your camera at a table or floor and move slowly until the pink marker appears.");
+      } catch (error) {
+        console.error("AR startup failed:", error);
+        setStatus("AR unavailable: " + (error?.message || String(error)));
+        arButton.disabled = false;
+      }
     }
 
     function setBoxOpen(open) {
@@ -417,8 +498,17 @@ import * as THREE from "three";
       requestAnimationFrame(detectHands);
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function animate(_time, frame) {
+      if (frame && xrSession && hitTestSource && !arPlaced) {
+        const results = frame.getHitTestResults(hitTestSource);
+        if (results.length) {
+          const pose = results[0].getPose(renderer.xr.getReferenceSpace());
+          reticle.matrix.fromArray(pose.transform.matrix);
+          reticle.visible = true;
+        } else {
+          reticle.visible = false;
+        }
+      }
       const target = boxOpen ? -1.35 : 0;
       lidPivot.rotation.x += (target - lidPivot.rotation.x) * .09;
       gems.forEach((gem, index) => {
@@ -437,6 +527,16 @@ import * as THREE from "three";
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
 
-    resetButton.addEventListener("click", resetGame);
+    resetButton.addEventListener("click", () => {
+      if (xrSession) {
+        arPlaced = false;
+        boxRoot.visible = false;
+        reticle.visible = false;
+        setStatus("Move your phone to find a flat surface, then tap the marker to place the box again.");
+      } else {
+        resetGame();
+      }
+    });
+    arButton.addEventListener("click", enterAR);
     window.addEventListener("resize", resize);
-    animate();
+    renderer.setAnimationLoop(animate);
