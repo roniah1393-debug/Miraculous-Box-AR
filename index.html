@@ -74,6 +74,38 @@
     </div>
   </div>
 
+  <script>
+    (() => {
+      const showMessage = (message) => {
+        const status = document.getElementById("status");
+        const permission = document.getElementById("permission");
+        if (status) status.textContent = message;
+        if (permission) permission.classList.remove("hidden");
+      };
+
+      window.addEventListener("error", (event) => {
+        const detail = event.message || "A script failed to load.";
+        showMessage("App loading error: " + detail);
+      });
+
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        const detail = reason && reason.message ? reason.message : String(reason || "Unknown error");
+        showMessage("App startup error: " + detail);
+      });
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const button = document.getElementById("enterButton");
+        if (button) {
+          button.addEventListener("click", () => {
+            const status = document.getElementById("status");
+            if (status) status.textContent = "Button received. Loading camera and hand-tracking modules...";
+          }, true);
+        }
+      });
+    })();
+  </script>
+
   <script type="importmap">
     {
       "imports": {
