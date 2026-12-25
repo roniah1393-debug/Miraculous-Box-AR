@@ -14,7 +14,7 @@ export default {
         try {
           const upstream = await fetch(upstreamUrl, {
             method: request.method,
-            headers: request.headers,
+            headers: { "Accept": request.headers.get("Accept") || "*/*" },
             redirect: "follow",
             cf: { cacheTtl: 86400, cacheEverything: true }
           });
