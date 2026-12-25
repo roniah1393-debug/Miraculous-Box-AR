@@ -115,14 +115,37 @@ export default {
         const suffix = url.pathname.slice(prefix.length);
         const upstreamUrl = prefix.endsWith("/") ? upstreamBase + suffix : upstreamBase;
         try {
-          const upstream = await fetch(upstreamUrl, {
-            method: request.method,
-            headers: { "Accept": request.headers.get("Accept") || "*/*" },
-            redirect: "follow",
-            cf: { cacheTtl: 86400, cacheEverything: true }
-          });
+          const candidates = prefix === "/mediapipe/"
+            ? [upstreamUrl, "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/" + suffix]
+            : [upstreamUrl];
+          let upstream = null;
+          let lastError = null;
+          for (const candidate of candidates) {
+            try {
+              const response = await fetch(candidate, {
+                method: request.method,
+                headers: { "Accept": request.headers.get("Accept") || "*/*" },
+                redirect: "follow",
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              });
+              if (response.ok) {
+                upstream = response;
+                break;
+              }
+              lastError = new Error("Upstream returned HTTP " + response.status + " for " + candidate);
+            } catch (error) {
+              lastError = error;
+            }
+          }
+          if (!upstream) {
+            return new Response("Asset proxy failed: " + (lastError?.message || "All upstreams failed"), {
+              status: 502,
+              headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }
+            });
+          }
           const headers = new Headers(upstream.headers);
           headers.set("Cache-Control", "public, max-age=86400");
+          headers.set("Access-Control-Allow-Origin", "*");
           return new Response(upstream.body, {
             status: upstream.status,
             statusText: upstream.statusText,
