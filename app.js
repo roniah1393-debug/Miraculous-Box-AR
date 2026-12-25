@@ -65,11 +65,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     }
 
     addBoxPart(shellRoot, [4.9, .22, 1.65], [0, -1.05, 0], darkPurple);
-    addBoxPart(boxRoot, [.2, 2.45, 1.65], [-2.35, .18, 0], darkPurple);
-    addBoxPart(boxRoot, [.2, 2.45, 1.65], [2.35, .18, 0], darkPurple);
-    addBoxPart(boxRoot, [4.6, 2.35, .18], [0, .15, -.72], darkPurple);
-    addBoxPart(boxRoot, [4.5, .48, .18], [0, -.78, .72], darkPurple);
-    addBoxPart(boxRoot, [4.45, .08, 1.4], [0, -.88, 0], innerPurple);
+    addBoxPart(shellRoot, [.2, 2.45, 1.65], [-2.35, .18, 0], darkPurple);
+    addBoxPart(shellRoot, [.2, 2.45, 1.65], [2.35, .18, 0], darkPurple);
+    addBoxPart(shellRoot, [4.6, 2.35, .18], [0, .15, -.72], darkPurple);
+    addBoxPart(shellRoot, [4.5, .48, .18], [0, -.78, .72], darkPurple);
+    addBoxPart(shellRoot, [4.45, .08, 1.4], [0, -.88, 0], innerPurple);
 
     const lidPivot = new THREE.Group();
     lidPivot.position.set(0, 1.35, -.72);
