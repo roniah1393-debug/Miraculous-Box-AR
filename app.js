@@ -1,5 +1,4 @@
 import * as THREE from "three";
-    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs";
 
     const video = document.getElementById("camera");
     const canvas = document.getElementById("scene");
@@ -212,8 +211,12 @@ import * as THREE from "three";
         });
         video.srcObject = stream;
         await video.play();
-        setStatus("Camera connected. Loading hand-tracking engine...");
+        setStatus("Camera connected. Downloading hand-tracking library...");
+        const { FilesetResolver, HandLandmarker } = await import(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs"
+        );
 
+        setStatus("Hand-tracking library loaded. Preparing runtime...");
         const vision = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
         );
