@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17142b">
+  <title>Miraculous Box AR</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --pink: #ff75b9;
+      --violet: #9c83ff;
+      --panel: rgba(22, 18, 43, .78);
+      --line: rgba(255,255,255,.2);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #100e20; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    #camera { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .88; }
+    #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg,rgba(13,10,30,.55),transparent 30%,transparent 65%,rgba(13,10,30,.45)); }
+    header { position: fixed; top: 18px; left: 18px; right: 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; pointer-events: none; }
+    .brand, .panel, .controls { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+    .brand { border-radius: 18px; padding: 12px 16px; }
+    .brand strong { display: block; font-size: clamp(14px,2.4vw,20px); letter-spacing: .12em; }
+    .brand span { display: block; margin-top: 3px; color: #d7cfff; font-size: 11px; letter-spacing: .16em; }
+    .panel { position: fixed; left: 18px; bottom: 18px; width: min(330px,calc(100vw - 36px)); border-radius: 18px; padding: 14px 16px; }
+    #status { color: #fff; font-size: 13px; line-height: 1.45; }
+    #hint { margin-top: 6px; color: #d6cfee; font-size: 11px; line-height: 1.45; }
+    .controls { position: fixed; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px; padding: 9px; border-radius: 16px; }
+    button { border: 0; border-radius: 12px; padding: 11px 14px; color: #21172d; background: linear-gradient(135deg,#ffb4d9,#d4c5ff); font-weight: 750; font-size: 12px; cursor: pointer; }
+    button.secondary { color: white; background: rgba(255,255,255,.12); border: 1px solid var(--line); }
+    button:disabled { opacity: .55; cursor: wait; }
+    #permission { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(10,8,24,.5); }
+    #permissionCard { width: min(420px,100%); padding: 26px; border: 1px solid var(--line); border-radius: 24px; background: rgba(23,19,45,.92); text-align: center; box-shadow: 0 20px 70px rgba(0,0,0,.4); }
+    #permissionCard h1 { margin: 0 0 10px; font-size: 24px; }
+    #permissionCard p { color: #d9d2ec; font-size: 13px; line-height: 1.6; margin: 0 0 20px; }
+    #permissionCard button { padding: 13px 22px; }
+    .hidden { display: none !important; }
+    @media (max-width: 560px) {
+      header { top: 10px; left: 10px; right: 10px; }
+      .panel { left: 10px; bottom: 78px; width: calc(100vw - 20px); }
+      .controls { right: 10px; bottom: 10px; left: 10px; justify-content: center; }
+      .brand { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <video id="camera" autoplay playsinline muted></video>
+  <canvas id="scene"></canvas>
+  <div class="shade"></div>
+
+  <header>
+    <div class="brand">
+      <strong>MIRACULOUS BOX</strong>
+      <span>HAND-TRACKING EXPERIENCE</span>
+    </div>
+  </header>
+
+  <section class="panel" aria-live="polite">
+    <div id="status">Camera is not active.</div>
+    <div id="hint">Open your palm to open the box. Pinch a jewel to pick it up.</div>
+  </section>
+
+  <nav class="controls">
+    <button id="startButton">Start Camera</button>
+    <button id="resetButton" class="secondary">Reset Box</button>
+  </nav>
+
+  <div id="permission">
+    <div id="permissionCard">
+      <h1>Enter the Miraculous Box</h1>
+      <p>Allow camera access to use hand tracking. Hold your hand in view, open your palm to open the box, and pinch a jewel to move it.</p>
+      <button id="enterButton">Enable Camera</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22";
+
+    const video = document.getElementById("camera");
+    const canvas = document.getElementById("scene");
+    const statusEl = document.getElementById("status");
+    const hintEl = document.getElementById("hint");
+    const permission = document.getElementById("permission");
+    const enterButton = document.getElementById("enterButton");
+    const startButton = document.getElementById("startButton");
+    const resetButton = document.getElementById("resetButton");
+
+    const scene = new THREE.Scene();
+    const camera3D = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera3D.position.set(0, 0.15, 10.5);
+    camera3D.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+    keyLight.position.set(-4, 7, 8);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0xb99aff, 25, 20);
+    rimLight.position.set(4, 2, -2);
+    scene.add(rimLight);
+
+    const boxRoot = new THREE.Group();
+    scene.add(boxRoot);
+
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe9b95c, metalness: .72, roughness: .25 });
+    const darkPurple = new THREE.MeshStandardMaterial({ color: 0x39245f, metalness: .35, roughness: .32 });
+    const innerPurple = new THREE.MeshStandardMaterial({ color: 0x8061a9, metalness: .25, roughness: .38 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xffd98b, metalness: .8, roughness: .2 });
+
+    function addBoxPart(parent, size, position, material, bevel = false) {
+      const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(position[0], position[1], position[2]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    addBoxPart(boxRoot, [4.9, .22, 1.65], [0, -1.05, 0], darkPurple);
+    addBoxPart(boxRoot, [.2, 2.45, 1.65], [-2.35, .18, 0], darkPurple);
+    addBoxPart(boxRoot, [.2, 2.45, 1.65], [2.35, .18, 0], darkPurple);
+    addBoxPart(boxRoot, [4.6, 2.35, .18], [0, .15, -.72], darkPurple);
+    addBoxPart(boxRoot, [4.5, .48, .18], [0, -.78, .72], darkPurple);
+    addBoxPart(boxRoot, [4.45, .08, 1.4], [0, -.88, 0], innerPurple);
+
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 1.35, -.72);
+    boxRoot.add(lidPivot);
+    addBoxPart(lidPivot, [5.05, .2, 1.72], [0, .08, .82], darkPurple);
+    addBoxPart(lidPivot, [4.82, .045, 1.5], [0, -.035, .82], gold);
+    const lidGem = new THREE.Mesh(new THREE.OctahedronGeometry(.34, 1), new THREE.MeshStandardMaterial({ color: 0xff83c7, emissive: 0x8e2865, emissiveIntensity: .35, metalness: .5, roughness: .2 }));
+    lidGem.position.set(0, .23, .82);
+    lidPivot.add(lidGem);
+
+    for (let x of [-2.38, 2.38]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, 2.5, 12), trim);
+      post.position.set(x, .12, .02);
+      boxRoot.add(post);
+    }
+
+    const names = ["Ladybug", "Black Cat", "Fox", "Turtle", "Bee", "Peacock", "Mouse"];
+    const colors = [0xff3d55, 0x272735, 0xff8b32, 0x36c98b, 0xffd83d, 0x398be8, 0xb98be8];
+    const gems = [];
+    const gemGeometry = new THREE.IcosahedronGeometry(.31, 1);
+
+    names.forEach((name, index) => {
+      const material = new THREE.MeshPhysicalMaterial({
+        color: colors[index], metalness: .28, roughness: .16, clearcoat: 1, clearcoatRoughness: .08,
+        emissive: colors[index], emissiveIntensity: .08
+      });
+      const mesh = new THREE.Mesh(gemGeometry, material);
+      const home = new THREE.Vector3((index - 3) * .78, -2.35, .65);
+      mesh.position.copy(home);
+      mesh.userData = { name, home: home.clone(), stored: false, index };
+      mesh.castShadow = true;
+      scene.add(mesh);
+      gems.push(mesh);
+    });
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.12, .025, 8, 80), new THREE.MeshBasicMaterial({ color: 0xffd6f1, transparent: true, opacity: .55 }));
+    ring.position.set(0, .08, .88);
+    boxRoot.add(ring);
+
+    let handLandmarker = null;
+    let stream = null;
+    let tracking = false;
+    let boxOpen = false;
+    let selectedGem = null;
+    let pinching = false;
+    let lastOpenGesture = 0;
+    let lastClosedGesture = 0;
+    let lastVideoTime = -1;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -.65);
+    const dragPoint = new THREE.Vector3();
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function setBoxOpen(open) {
+      boxOpen = open;
+      hintEl.textContent = open
+        ? "Pinch a jewel to pick it up, then move it into the open box."
+        : "Open your palm to open the box. Pinch a jewel to pick it up.";
+    }
+
+    function resetGame() {
+      selectedGem = null;
+      pinching = false;
+      gems.forEach(gem => {
+        gem.position.copy(gem.userData.home);
+        gem.userData.stored = false;
+        gem.rotation.set(0, 0, 0);
+      });
+      lidPivot.rotation.x = 0;
+      setBoxOpen(false);
+      setStatus(tracking ? "Hand tracking is ready." : "Camera is not active.");
+    }
+
+    function screenToWorld(x, y, targetZ = .65) {
+      pointer.set(x * 2 - 1, y * -2 + 1);
+      raycaster.setFromCamera(pointer, camera3D);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -targetZ);
+      return raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    }
+
+    function fingerIsUp(hand, tip, pip) {
+      return hand[tip].y < hand[pip].y - .025;
+    }
+
+    function processHand(hand) {
+      const indexUp = fingerIsUp(hand, 8, 6);
+      const middleUp = fingerIsUp(hand, 12, 10);
+      const ringUp = fingerIsUp(hand, 16, 14);
+      const pinkyUp = fingerIsUp(hand, 20, 18);
+      const extendedCount = [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length;
+      const palmOpen = extendedCount >= 3;
+      const fist = extendedCount === 0;
+      const now = performance.now();
+
+      if (palmOpen && !boxOpen && now - lastOpenGesture > 1100) {
+        setBoxOpen(true);
+        lastOpenGesture = now;
+        setStatus("The Miraculous Box is open!");
+      } else if (fist && boxOpen && !selectedGem && now - lastClosedGesture > 1100) {
+        setBoxOpen(false);
+        lastClosedGesture = now;
+        setStatus("The Miraculous Box is closed.");
+      }
+
+      const thumb = hand[4];
+      const index = hand[8];
+      const pinchDistance = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+      const isPinching = pinchDistance < .055;
+      const worldPoint = screenToWorld(1 - (thumb.x + index.x) / 2, (thumb.y + index.y) / 2);
+
+      if (isPinching && !pinching && worldPoint) {
+        raycaster.setFromCamera(pointer.set(1 - (thumb.x + index.x), 1 - (thumb.y + index.y)), camera3D);
+        const hits = raycaster.intersectObjects(gems, false);
+        if (hits.length) {
+          selectedGem = hits[0].object;
+          selectedGem.scale.setScalar(1.2);
+          setStatus("Moving: " + selectedGem.userData.name);
+        }
+      }
+
+      if (isPinching && selectedGem && worldPoint) {
+        selectedGem.position.set(worldPoint.x, worldPoint.y, .72);
+      }
+
+      if (!isPinching && pinching && selectedGem) {
+        selectedGem.scale.setScalar(1);
+        const insideBox = boxOpen && Math.abs(selectedGem.position.x) < 1.95 && selectedGem.position.y > -1.0 && selectedGem.position.y < 1.0;
+        if (insideBox) {
+          const slot = gems.filter(g => g !== selectedGem && g.userData.stored).length;
+          selectedGem.position.set(-1.45 + (slot % 5) * .72, -.42 + Math.floor(slot / 5) * .58, .48);
+          selectedGem.userData.stored = true;
+          setStatus(selectedGem.userData.name + " Miraculous placed in the box!");
+        } else {
+          selectedGem.position.copy(selectedGem.userData.home);
+          selectedGem.userData.stored = false;
+          setStatus("Jewel returned to its starting place.");
+        }
+        selectedGem = null;
+      }
+      pinching = isPinching;
+    }
+
+    async function startCamera() {
+      if (tracking) return;
+      enterButton.disabled = true;
+      startButton.disabled = true;
+      setStatus("Starting camera and hand tracking...");
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
+        );
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 1
+        });
+
+        tracking = true;
+        permission.classList.add("hidden");
+        setStatus("Hand tracking is ready. Show your hand to the camera.");
+        startButton.textContent = "Camera Active";
+        startButton.disabled = true;
+        detectHands();
+      } catch (error) {
+        console.error(error);
+        setStatus("Could not start the camera. Check camera permission and use HTTPS.");
+        enterButton.disabled = false;
+        startButton.disabled = false;
+      }
+    }
+
+    function detectHands() {
+      if (!tracking || !handLandmarker) return;
+      if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const result = handLandmarker.detectForVideo(video, performance.now());
+        if (result.landmarks && result.landmarks.length) {
+          processHand(result.landmarks[0]);
+        }
+      }
+      requestAnimationFrame(detectHands);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const target = boxOpen ? -1.35 : 0;
+      lidPivot.rotation.x += (target - lidPivot.rotation.x) * .09;
+      gems.forEach((gem, index) => {
+        if (gem !== selectedGem && !gem.userData.stored) {
+          gem.rotation.y += .008 + index * .0005;
+          gem.rotation.x += .003;
+        }
+      });
+      ring.rotation.z += .002;
+      renderer.render(scene, camera3D);
+    }
+
+    function resize() {
+      camera3D.aspect = window.innerWidth / window.innerHeight;
+      camera3D.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    enterButton.addEventListener("click", startCamera);
+    startButton.addEventListener("click", startCamera);
+    resetButton.addEventListener("click", resetGame);
+    window.addEventListener("resize", resize);
+    animate();
+  </script>
+</body>
+</html>
