@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
     const video = document.getElementById("camera");
     const canvas = document.getElementById("scene");
@@ -34,6 +35,8 @@ import * as THREE from "three";
 
     const boxRoot = new THREE.Group();
     scene.add(boxRoot);
+    const shellRoot = new THREE.Group();
+    boxRoot.add(shellRoot);
 
     const reticle = new THREE.Mesh(
       new THREE.RingGeometry(.09, .12, 40).rotateX(-Math.PI / 2),
@@ -61,7 +64,7 @@ import * as THREE from "three";
       return mesh;
     }
 
-    addBoxPart(boxRoot, [4.9, .22, 1.65], [0, -1.05, 0], darkPurple);
+    addBoxPart(shellRoot, [4.9, .22, 1.65], [0, -1.05, 0], darkPurple);
     addBoxPart(boxRoot, [.2, 2.45, 1.65], [-2.35, .18, 0], darkPurple);
     addBoxPart(boxRoot, [.2, 2.45, 1.65], [2.35, .18, 0], darkPurple);
     addBoxPart(boxRoot, [4.6, 2.35, .18], [0, .15, -.72], darkPurple);
@@ -70,7 +73,7 @@ import * as THREE from "three";
 
     const lidPivot = new THREE.Group();
     lidPivot.position.set(0, 1.35, -.72);
-    boxRoot.add(lidPivot);
+    shellRoot.add(lidPivot);
     addBoxPart(lidPivot, [5.05, .2, 1.72], [0, .08, .82], darkPurple);
     addBoxPart(lidPivot, [4.82, .045, 1.5], [0, -.035, .82], gold);
     const lidGem = new THREE.Mesh(new THREE.OctahedronGeometry(.34, 1), new THREE.MeshStandardMaterial({ color: 0xff83c7, emissive: 0x8e2865, emissiveIntensity: .35, metalness: .5, roughness: .2 }));
@@ -80,7 +83,7 @@ import * as THREE from "three";
     for (let x of [-2.38, 2.38]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, 2.5, 12), trim);
       post.position.set(x, .12, .02);
-      boxRoot.add(post);
+      shellRoot.add(post);
     }
 
     // Classic Chinese Miracle Box collection (seasons 1–5).
@@ -208,8 +211,8 @@ import * as THREE from "three";
         tiny(-.12,-.12,.035); tiny(.12,-.12,.035);
       }
       root.traverse(part => { if(part.isMesh) part.userData.rootGroup=root; });
-      const col=index%7, row=Math.floor(index/7);
-      const home=new THREE.Vector3((col-3)*.68,-1.92-row*.62,.68);
+      const col=index%5, row=Math.floor(index/5);
+      const home=new THREE.Vector3((col-2)*.68,-.66,(row-1.5)*.30);
       root.position.copy(home);
       root.scale.setScalar(.78);
       root.userData.home=home.clone();
@@ -217,9 +220,36 @@ import * as THREE from "three";
       gems.push(root);
     }
     miraculous.forEach(makeMiraculous);
+
+    // Load the supplied classic Miracle Box model from the ZIP-backed Worker route.
+    const modelLoader = new GLTFLoader();
+    let miracleBoxModel = null;
+    modelLoader.load(
+      "/model-assets/scene.gltf",
+      (gltf) => {
+        miracleBoxModel = gltf.scene;
+        miracleBoxModel.position.set(0, -1.0, 0);
+        miracleBoxModel.scale.setScalar(1.15);
+        miracleBoxModel.traverse((part) => {
+          if (part.isMesh) {
+            part.castShadow = true;
+            part.receiveShadow = true;
+          }
+        });
+        boxRoot.add(miracleBoxModel);
+        shellRoot.visible = false;
+        setStatus("Classic Miracle Box model loaded. Enable the camera to begin.");
+      },
+      undefined,
+      (error) => {
+        console.error("Miracle Box model could not be loaded:", error);
+        setStatus("3D model could not load. Showing the built-in box instead.");
+      }
+    );
+
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.12, .025, 8, 80), new THREE.MeshBasicMaterial({ color: 0xffd6f1, transparent: true, opacity: .55 }));
     ring.position.set(0, .08, .88);
-    boxRoot.add(ring);
+    shellRoot.add(ring);
 
     let handLandmarker = null;
     let stream = null;
