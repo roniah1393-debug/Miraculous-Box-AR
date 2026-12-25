@@ -36,10 +36,9 @@ import * as THREE from "three";
     scene.add(boxRoot);
 
     const reticle = new THREE.Mesh(
-      new THREE.RingGeometry(.09, .12, 40),
+      new THREE.RingGeometry(.09, .12, 40).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xff9bd0, side: THREE.DoubleSide })
     );
-    reticle.rotation.x = -Math.PI / 2;
     reticle.matrixAutoUpdate = false;
     reticle.visible = false;
     scene.add(reticle);
@@ -292,6 +291,17 @@ import * as THREE from "three";
           boxRoot.scale.setScalar(1);
           boxRoot.position.set(0, 0, 0);
           boxRoot.rotation.set(0, 0, 0);
+          gems.forEach((gem, index) => {
+            const col = index % 7;
+            const row = Math.floor(index / 7);
+            const home = new THREE.Vector3((col - 3) * .68, -1.92 - row * .62, .68);
+            gem.userData.home.copy(home);
+            gem.position.copy(home);
+            gem.scale.setScalar(.78);
+            gem.userData.stored = false;
+          });
+          lidPivot.rotation.x = 0;
+          setBoxOpen(false);
           camera3D.position.set(0, .15, 10.5);
           camera3D.lookAt(0, 0, 0);
           arButton.disabled = false;
