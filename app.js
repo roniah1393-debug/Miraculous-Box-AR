@@ -437,50 +437,16 @@ import * as THREE from "three";
         video.srcObject = stream;
         await video.play();
         setStatus("Camera connected. Downloading hand-tracking library...");
-        let visionModule = null;
-        const moduleUrls = [
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs",
-          "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs"
-        ];
-        let moduleError = null;
-        for (const moduleUrl of moduleUrls) {
-          try {
-            setStatus("Loading hand-tracking library...");
-            visionModule = await import(moduleUrl);
-            break;
-          } catch (error) {
-            moduleError = error;
-            console.warn("MediaPipe CDN failed:", moduleUrl, error);
-          }
-        }
-        if (!visionModule) {
-          throw new Error("Could not download MediaPipe from the available CDNs. Check your connection and try again. " + (moduleError?.message || ""));
-        }
-        const { FilesetResolver, HandLandmarker } = visionModule;
+        setStatus("Loading hand-tracking library through the game server...");
+        const { FilesetResolver, HandLandmarker } = await import("/mediapipe/vision_bundle.mjs");
 
         setStatus("Hand-tracking library loaded. Preparing runtime...");
-        let vision = null;
-        const wasmUrls = [
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm",
-          "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm"
-        ];
-        let wasmError = null;
-        for (const wasmUrl of wasmUrls) {
-          try {
-            vision = await FilesetResolver.forVisionTasks(wasmUrl);
-            break;
-          } catch (error) {
-            wasmError = error;
-            console.warn("MediaPipe WASM CDN failed:", wasmUrl, error);
-          }
-        }
-        if (!vision) {
-          throw new Error("Could not load MediaPipe runtime files. " + (wasmError?.message || ""));
-        }
+        setStatus("Loading hand-tracking runtime...");
+        const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
         setStatus("Hand-tracking engine loaded. Loading hand model...");
         const handOptions = {
           baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+            modelAssetPath: "/models/hand_landmarker.task"
           },
           runningMode: "VIDEO",
           numHands: 1
