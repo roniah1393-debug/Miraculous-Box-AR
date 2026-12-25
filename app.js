@@ -328,6 +328,10 @@ import * as THREE from "three";
         console.error("AR startup failed:", error);
         setStatus("AR unavailable: " + (error?.message || String(error)));
         arButton.disabled = false;
+        enterButton.disabled = false;
+        startButton.disabled = false;
+        startButton.textContent = "Start Camera";
+        permission.classList.remove("hidden");
       }
     }
 
