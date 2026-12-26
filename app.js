@@ -243,6 +243,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
             if (/(lid|cover|top|door|drawer|tray|front|panel)/i.test(part.name)) {
               movablePartNames.push(part.name);
             }
+          }
         });
         boxRoot.add(miracleBoxModel);
         shellRoot.visible = false;
