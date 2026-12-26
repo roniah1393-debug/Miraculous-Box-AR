@@ -231,15 +231,30 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
         miracleBoxModel = gltf.scene;
         miracleBoxModel.position.set(0, -1.0, 0);
         miracleBoxModel.scale.setScalar(1.15);
+        const modelPartNames = [];
+        const movablePartNames = [];
         miracleBoxModel.traverse((part) => {
           if (part.isMesh) {
             part.castShadow = true;
             part.receiveShadow = true;
           }
+          if (part.name) {
+            modelPartNames.push(part.name);
+            if (/(lid|cover|top|door|drawer|tray|front|panel)/i.test(part.name)) {
+              movablePartNames.push(part.name);
+            }
         });
         boxRoot.add(miracleBoxModel);
         shellRoot.visible = false;
-        setStatus("Classic Miracle Box model loaded. Enable the camera to begin.");
+        console.info("Miracle Box model hierarchy:", modelPartNames);
+        console.info("Potential movable model parts:", movablePartNames);
+        if (movablePartNames.length) {
+          setStatus("Model loaded. Movable parts detected: " + movablePartNames.join(", "));
+          hintEl.textContent = "Detected parts: " + movablePartNames.join(", ") + ". Testing their movement next.";
+        } else {
+          setStatus("Model loaded, but it has no clearly named lid or drawer parts. The model needs articulated parts before they can physically open.");
+          hintEl.textContent = "The current 3D model appears to be a static object. We are identifying its mesh structure before adding real moving drawers and a lid.";
+        }
       },
       undefined,
       (error) => {
