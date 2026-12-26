@@ -1,5 +1,5 @@
 const ROUTES = [
-  ["/mediapipe/", "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/"],
+  ["/mediapipe/", "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/"],
   ["/models/hand_landmarker.task", "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"],
   ["/vendor/three.module.js", "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"],
   ["/vendor/addons/", "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"]
@@ -116,7 +116,7 @@ export default {
         const upstreamUrl = prefix.endsWith("/") ? upstreamBase + suffix : upstreamBase;
         try {
           const candidates = prefix === "/mediapipe/"
-            ? [upstreamUrl, "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/" + suffix]
+            ? [upstreamUrl, "https://unpkg.com/@mediapipe/tasks-vision@0.10.14/" + suffix]
             : [upstreamUrl];
           let upstream = null;
           let lastError = null;
