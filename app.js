@@ -307,24 +307,68 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
         video.style.display = "none";
         permission.classList.add("hidden");
         setStatus("Move your phone slowly to find a flat surface. Tap the surface marker to place the box.");
-        xrSession.addEventListener("select", () => {
-          if (!reticle.visible || arPlaced) return;
-          reticle.matrix.decompose(boxRoot.position, boxRoot.quaternion, boxRoot.scale);
-          boxRoot.position.y += .14;
-          boxRoot.scale.setScalar(.13);
-          boxRoot.visible = true;
-          arPlaced = true;
-          reticle.visible = false;
-          gems.forEach((gem, index) => {
-            const col = index % 5;
-            const row = Math.floor(index / 5);
-            const home = new THREE.Vector3((col - 2) * .68, -.66, (row - 1.5) * .30);
-            gem.userData.home.copy(home);
-            gem.position.copy(home);
-            gem.userData.stored = false;
-          });
-          setStatus("The Miraculous Box is anchored in your room. Walk around it to see every side.");
-          hintEl.textContent = "Walk around the box. Tap Reset Box to place it again.";
+        xrSession.addEventListener("select", (event) => {
+          const referenceSpace = renderer.xr.getReferenceSpace();
+
+          if (!arPlaced) {
+            if (!reticle.visible) return;
+            reticle.matrix.decompose(boxRoot.position, boxRoot.quaternion, boxRoot.scale);
+            boxRoot.position.y += .14;
+            boxRoot.scale.setScalar(.13);
+            boxRoot.visible = true;
+            arPlaced = true;
+            reticle.visible = false;
+            gems.forEach((gem, index) => {
+              const col = index % 5;
+              const row = Math.floor(index / 5);
+              const home = new THREE.Vector3((col - 2) * .68, -.66, (row - 1.5) * .30);
+              gem.userData.home.copy(home);
+              gem.position.copy(home);
+              gem.userData.stored = false;
+            });
+            setStatus("The Miraculous Box is anchored. Tap the box to open or close it.");
+            hintEl.textContent = "Tap the box to open it. Tap a jewel to pick it up, then tap inside the open box to place it.";
+            return;
+          }
+
+          const pose = event.frame.getPose(event.inputSource.targetRaySpace, referenceSpace);
+          if (!pose) return;
+
+          const origin = new THREE.Vector3().fromArray(pose.transform.position);
+          const rotation = new THREE.Quaternion().fromArray(pose.transform.orientation);
+          const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation).normalize();
+          raycaster.set(origin, direction);
+
+          if (selectedGem) {
+            if (boxOpen) {
+              const slot = gems.filter(g => g !== selectedGem && g.userData.stored).length;
+              selectedGem.position.set(-1.45 + (slot % 5) * .72, -.42 + Math.floor(slot / 5) * .58, .48);
+              selectedGem.userData.stored = true;
+              setStatus(selectedGem.userData.name + " placed in the Miraculous Box!");
+            } else {
+              selectedGem.position.copy(selectedGem.userData.home);
+              selectedGem.userData.stored = false;
+              setStatus("Open the box first. The jewel was returned.");
+            }
+            selectedGem.scale.setScalar(.78);
+            selectedGem = null;
+            return;
+          }
+
+          const hits = raycaster.intersectObjects(gems, true);
+          if (hits.length) {
+            const root = hits[0].object.userData.rootGroup || hits[0].object;
+            if (root.userData && root.userData.name) {
+              selectedGem = root;
+              selectedGem.userData.stored = false;
+              selectedGem.scale.setScalar(.94);
+              setStatus("Picked up " + selectedGem.userData.name + ". Tap the box to place it.");
+              return;
+            }
+          }
+
+          setBoxOpen(!boxOpen);
+          setStatus(boxOpen ? "The Miraculous Box is open." : "The Miraculous Box is closed.");
         });
         xrSession.addEventListener("end", () => {
           xrSession = null;
